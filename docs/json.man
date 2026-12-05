@@ -1,52 +1,85 @@
-.TH JSON 3 "2026" "y-- standard library" "y-- Library Reference"
+.TH JSON 3 "" "y--" "y-- library"
 .SH NAME
-Json \- JSON serialisation and deserialisation
-.SH DESCRIPTION
-The
-.B Json
-module provides JSON parsing, serialisation, and validation using the
-nlohmann/json C++ library.
-.SH FUNCTIONS
-.SS ParseJson
-.TP
-\fBSYNOPSIS\fR
-any() ParseJson(jsonString: string())
-.TP
-\fBDESCRIPTION\fR
-Parses
-.I jsonString
-as JSON and returns a y-- value tree.
-Mapping: null->none, bool->bool, integer->int, float->float,
-string->string, array->list, object->instance (fields = JSON keys).
-.TP
-\fBERRORS\fR
-\fBArgumentError\fR, \fBParseError\fR (with byte offset)
-.SS StringifyJson
-.TP
-\fBSYNOPSIS\fR
-string() StringifyJson(value: any(), indent: int() = -1)
-.TP
-\fBDESCRIPTION\fR
-Serialises
-.I value
-to a JSON string.
-Cyclic references are replaced with "[Cyclic Reference]".
-Indent -1 (default) = compact; positive = pretty-printed.
-Unsupported field types in instances are silently skipped.
-.TP
-\fBERRORS\fR
-\fBArgumentError\fR
-.SS IsValidJson
-.TP
-\fBSYNOPSIS\fR
-bool() IsValidJson(jsonString: string())
-.TP
-\fBDESCRIPTION\fR
-Returns true if
-.I jsonString
-is valid JSON.  Does not throw on invalid input.
-.TP
-\fBERRORS\fR
-\fBArgumentError\fR
-.SH "SEE ALSO"
-Regex(3), Http(3)
+Json \- JSON text and its binary forms. A JSON object is a dict with str keys, an array is a list, null is None.
+.SH SYNOPSIS
+import Json
+.SH FUNCTION
+.B Json.ParseJson(text: str, comments?: bool) \-> any
+.PP
+Parse JSON text. With comments true, // and /* */ comments are skipped. Raises ParseError with the byte position.
+.SH FUNCTION
+.B Json.IsValidJson(text: str, comments?: bool) \-> bool
+.PP
+True when the text is valid JSON.
+.SH FUNCTION
+.B Json.StringifyJson(value: any, indent?: int) \-> str
+.PP
+JSON text of a value; keys in alphabetical order. indent is the number of spaces per level (default: one line). Accepts None, bool, int, float, str, list, tuple, vector, set, dict (keys become text) and objects (their fields).
+.SH FUNCTION
+.B Json.ReadJsonFile(path: str, comments?: bool) \-> any
+.PP
+Parse a JSON file.
+.SH FUNCTION
+.B Json.WriteJsonFile(path: str, value: any, indent?: int) \-> None
+.PP
+Write a value to a file as JSON text.
+.SH FUNCTION
+.B Json.Pointer(value: any, path: str) \-> any
+.PP
+The part of a value named by a JSON Pointer (RFC 6901), for example "/users/0/name". Raises KeyError when the path does not exist.
+.SH FUNCTION
+.B Json.HasPointer(value: any, path: str) \-> bool
+.PP
+True when the JSON Pointer names a part of the value.
+.SH FUNCTION
+.B Json.Flatten(value: any) \-> dict
+.PP
+A flat dict from JSON Pointer to scalar value.
+.SH FUNCTION
+.B Json.Unflatten(flat: dict) \-> any
+.PP
+The reverse of Flatten.
+.SH FUNCTION
+.B Json.Patch(value: any, patch: list) \-> any
+.PP
+A copy of the value with a JSON Patch (RFC 6902) applied: a list of {"op", "path", "value"} dicts.
+.SH FUNCTION
+.B Json.Diff(source: any, target: any) \-> list
+.PP
+The JSON Patch that turns source into target.
+.SH FUNCTION
+.B Json.MergePatch(value: any, patch: any) \-> any
+.PP
+A copy of the value with a JSON Merge Patch (RFC 7386) applied: keys in the patch replace, None removes.
+.SH FUNCTION
+.B Json.ToCbor(value: any) \-> list[int]
+.PP
+CBOR bytes of a value. Bytes are a list of ints from 0 to 255.
+.SH FUNCTION
+.B Json.FromCbor(bytes: list[int]) \-> any
+.PP
+The value of CBOR bytes.
+.SH FUNCTION
+.B Json.ToMsgPack(value: any) \-> list[int]
+.PP
+MessagePack bytes of a value. Bytes are a list of ints from 0 to 255.
+.SH FUNCTION
+.B Json.FromMsgPack(bytes: list[int]) \-> any
+.PP
+The value of MessagePack bytes.
+.SH FUNCTION
+.B Json.ToUbjson(value: any) \-> list[int]
+.PP
+UBJSON bytes of a value. Bytes are a list of ints from 0 to 255.
+.SH FUNCTION
+.B Json.FromUbjson(bytes: list[int]) \-> any
+.PP
+The value of UBJSON bytes.
+.SH FUNCTION
+.B Json.ToBson(value: dict) \-> list[int]
+.PP
+BSON bytes of a dict (BSON has no top\-level array or scalar). Bytes are a list of ints from 0 to 255.
+.SH FUNCTION
+.B Json.FromBson(bytes: list[int]) \-> dict
+.PP
+The dict of BSON bytes.

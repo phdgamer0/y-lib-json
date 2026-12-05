@@ -1,0 +1,59 @@
+import Json
+import * from Json
+
+define class Point: {
+    #public:
+        define function __construct__(x, y): {
+            let self.x = x
+            let self.y = y
+        }
+    #protected:
+    #private:
+}
+
+define function errors(): {
+    try: { ParseJson("{bad") } catch Error as e do: { println(typeof(e), e.message.startswith("Json.ParseJson: invalid input at byte 2")) }
+    try: { ParseJson(5) } catch Error as e do: { println(e.message) }
+    try: { Pointer({"a": 1}, "/zzz") } catch Error as e do: { println(typeof(e)) }
+    try: { StringifyJson(println) } catch Error as e do: { println(e.message) }
+    try: { StringifyJson({[1]: 2}) } catch Error as e do: { println(e.message) }
+    let loop = [1]
+    loop.append(loop)
+    try: { StringifyJson(loop) } catch Error as e do: { println(e.message) }
+    try: { FromCbor([300]) } catch Error as e do: { println(e.message) }
+    try: { FromCbor([255, 255]) } catch Error as e do: { println(typeof(e)) }
+    try: { ReadJsonFile("missing.json") } catch Error as e do: { println(e.message) }
+    try: { ToBson([1, 2]) } catch Error as e do: { println(e.message) }
+    try: { StringifyJson(2 ** 70) } catch Error as e do: { println(e.message) }
+}
+
+define function main(): {
+    let d = ParseJson("{\"a\": [1, 2.5, \"x\", true, null], \"b\": {\"c\": 3}, \"big\": 18446744073709551615}")
+    println(typeof(d), d["a"][1], d["b"]["c"], length(d["a"]), d["a"][4], typeof(d["big"]), d["big"])
+    println(IsValidJson("{bad"), IsValidJson("[1]"), IsValidJson("[1] // c"), IsValidJson("[1] // c", true))
+    println(StringifyJson([1, "two", 3.5, None, true, (1, 2), <1.5, 2.5>]))
+    println(StringifyJson({"b": 1, "a": {"z": [], "y": {}}, 3: "int key"}))
+    println(StringifyJson({"k": [1, 2]}, 2))
+    println(StringifyJson(Point(1, 2)))
+    println(ParseJson(StringifyJson(d)) === d)
+
+    let c = ReadJsonFile("data.jsonc", true)
+    println(c["name"], c["tags"][1])
+    WriteJsonFile("out.json", {"n": [1, 2, 3]}, 1)
+    println(ReadJsonFile("out.json") === {"n": [1, 2, 3]})
+
+    let doc = {"users": [{"name": "ada", "age": 36}, {"name": "bob"}]}
+    println(Pointer(doc, "/users/0/name"), HasPointer(doc, "/users/1/age"), HasPointer(doc, "/users/1/name"))
+    let flat = Flatten({"a": {"b": [1, 2]}})
+    println(flat["/a/b/1"], Unflatten(flat) === {"a": {"b": [1, 2]}})
+    let patched = Patch(doc, [{"op": "replace", "path": "/users/1/name", "value": "bo"}, {"op": "remove", "path": "/users/0/age"}])
+    println(StringifyJson(patched))
+    println(StringifyJson(doc))
+    println(Patch(doc, Diff(doc, patched)) === patched)
+    println(StringifyJson(MergePatch({"a": 1, "b": 2}, {"b": None, "c": 3})))
+
+    let v = {"s": "text", "n": [1, -2, 3.5], "t": true, "z": None}
+    println(FromCbor(ToCbor(v)) === v, FromMsgPack(ToMsgPack(v)) === v, FromUbjson(ToUbjson(v)) === v, FromBson(ToBson(v)) === v)
+    println(ToCbor([1, 2]), ToMsgPack("hi"))
+    errors()
+}

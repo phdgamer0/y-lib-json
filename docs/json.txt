@@ -1,122 +1,86 @@
 MODULE: Json
-PURPOSE: JSON serialisation and deserialisation using the nlohmann/json library.
+PURPOSE: JSON text and its binary forms. A JSON object is a dict with str keys, an array is a list, null is None.
 
-Import examples:
+Import:
     import Json
-    import ParseJson, StringifyJson, IsValidJson from Json
+    import * from Json
 
-────────────────────────────────────────────────────────────────────────────
-NAME
-    ParseJson - Json module
+----------------------------------------------------------------------------
+FUNCTION: Json.ParseJson(text: str, comments?: bool) -> any
+    Parse JSON text. With comments true, // and /* */ comments are skipped. Raises ParseError with the byte position.
 
-SYNOPSIS
-    any() ParseJson(jsonString: string())
+----------------------------------------------------------------------------
+FUNCTION: Json.IsValidJson(text: str, comments?: bool) -> bool
+    True when the text is valid JSON.
 
-DESCRIPTION
-    Parses jsonString as JSON and converts it to a y-- value tree.
+----------------------------------------------------------------------------
+FUNCTION: Json.StringifyJson(value: any, indent?: int) -> str
+    JSON text of a value; keys in alphabetical order. indent is the number of spaces per level (default: one line). Accepts None, bool, int, float, str, list, tuple, vector, set, dict (keys become text) and objects (their fields).
 
-    JSON type mapping:
-      null          -> none()
-      boolean       -> bool()
-      integer       -> int()  (long long)
-      float         -> float()
-      string        -> string()
-      array         -> list()  (elements recursively converted)
-      object        -> instance() with fields named by the JSON keys
-                       (values recursively converted)
+----------------------------------------------------------------------------
+FUNCTION: Json.ReadJsonFile(path: str, comments?: bool) -> any
+    Parse a JSON file.
 
-    JSON objects are turned into "JsonObject" class instances, so fields
-    are accessed with dot notation: obj.fieldName.
+----------------------------------------------------------------------------
+FUNCTION: Json.WriteJsonFile(path: str, value: any, indent?: int) -> None
+    Write a value to a file as JSON text.
 
-ARGUMENTS
-    jsonString (string()) - A valid JSON string.
+----------------------------------------------------------------------------
+FUNCTION: Json.Pointer(value: any, path: str) -> any
+    The part of a value named by a JSON Pointer (RFC 6901), for example "/users/0/name". Raises KeyError when the path does not exist.
 
-RETURN VALUE
-    any() - The parsed value tree.
+----------------------------------------------------------------------------
+FUNCTION: Json.HasPointer(value: any, path: str) -> bool
+    True when the JSON Pointer names a part of the value.
 
-ERRORS
-    ArgumentError - if called with any number of arguments other than 1.
-    ParseError    - if jsonString is not valid JSON.  The error message
-                    includes the byte offset of the parse failure.
+----------------------------------------------------------------------------
+FUNCTION: Json.Flatten(value: any) -> dict
+    A flat dict from JSON Pointer to scalar value.
 
-EXAMPLES
-    ParseJson("[1, 2, 3]")          -> [1, 2, 3]
-    ParseJson("{\"key\": \"val\"}")  -> instance (obj.key == "val")
-    ParseJson("invalid")            -> ParseError
+----------------------------------------------------------------------------
+FUNCTION: Json.Unflatten(flat: dict) -> any
+    The reverse of Flatten.
 
-SEE ALSO
-    StringifyJson, IsValidJson
+----------------------------------------------------------------------------
+FUNCTION: Json.Patch(value: any, patch: list) -> any
+    A copy of the value with a JSON Patch (RFC 6902) applied: a list of {"op", "path", "value"} dicts.
 
-────────────────────────────────────────────────────────────────────────────
-NAME
-    StringifyJson - Json module
+----------------------------------------------------------------------------
+FUNCTION: Json.Diff(source: any, target: any) -> list
+    The JSON Patch that turns source into target.
 
-SYNOPSIS
-    string() StringifyJson(value: any(), indent: int() = -1)
+----------------------------------------------------------------------------
+FUNCTION: Json.MergePatch(value: any, patch: any) -> any
+    A copy of the value with a JSON Merge Patch (RFC 7386) applied: keys in the patch replace, None removes.
 
-DESCRIPTION
-    Serialises value to a JSON string.
+----------------------------------------------------------------------------
+FUNCTION: Json.ToCbor(value: any) -> list[int]
+    CBOR bytes of a value. Bytes are a list of ints from 0 to 255.
 
-    Supported value types:
-      none()     -> null
-      bool()     -> boolean
-      int()      -> number (integer)
-      float()    -> number (float)
-      string()   -> string
-      list()     -> array (elements recursively serialised)
-      instance() -> object (public fields recursively serialised; only
-                    fields whose values are int, float, string, bool,
-                    list, instance, or none are included; others are
-                    silently skipped)
+----------------------------------------------------------------------------
+FUNCTION: Json.FromCbor(bytes: list[int]) -> any
+    The value of CBOR bytes.
 
-    Cyclic references are detected (via pointer comparison) and replaced
-    with the string "[Cyclic Reference]".
+----------------------------------------------------------------------------
+FUNCTION: Json.ToMsgPack(value: any) -> list[int]
+    MessagePack bytes of a value. Bytes are a list of ints from 0 to 255.
 
-    When indent is -1 (the default), the output is compact (no whitespace).
-    A positive indent value produces pretty-printed JSON indented by that
-    many spaces.
+----------------------------------------------------------------------------
+FUNCTION: Json.FromMsgPack(bytes: list[int]) -> any
+    The value of MessagePack bytes.
 
-ARGUMENTS
-    value  (any()) - Value to serialise.
-    indent (int()) - Indentation spaces.  Default -1 = compact.
+----------------------------------------------------------------------------
+FUNCTION: Json.ToUbjson(value: any) -> list[int]
+    UBJSON bytes of a value. Bytes are a list of ints from 0 to 255.
 
-RETURN VALUE
-    string() - The JSON representation.
+----------------------------------------------------------------------------
+FUNCTION: Json.FromUbjson(bytes: list[int]) -> any
+    The value of UBJSON bytes.
 
-ERRORS
-    ArgumentError - if called with 0 arguments or more than 2 arguments.
+----------------------------------------------------------------------------
+FUNCTION: Json.ToBson(value: dict) -> list[int]
+    BSON bytes of a dict (BSON has no top-level array or scalar). Bytes are a list of ints from 0 to 255.
 
-EXAMPLES
-    StringifyJson([1, 2, 3])           -> "[1,2,3]"
-    StringifyJson([1, 2, 3], 2)        -> "[\n  1,\n  2,\n  3\n]"
-    StringifyJson(none())              -> "null"
-
-SEE ALSO
-    ParseJson, IsValidJson
-
-────────────────────────────────────────────────────────────────────────────
-NAME
-    IsValidJson - Json module
-
-SYNOPSIS
-    bool() IsValidJson(jsonString: string())
-
-DESCRIPTION
-    Returns true if jsonString is valid JSON, false otherwise.  Uses
-    nlohmann::json::accept, which does not throw on invalid input.
-
-ARGUMENTS
-    jsonString (string()) - The string to validate.
-
-RETURN VALUE
-    bool() - true if valid JSON, false otherwise.
-
-ERRORS
-    ArgumentError - if called with any number of arguments other than 1.
-
-EXAMPLES
-    IsValidJson("[1, 2]")     -> true
-    IsValidJson("{bad}")      -> false
-
-SEE ALSO
-    ParseJson, StringifyJson
+----------------------------------------------------------------------------
+FUNCTION: Json.FromBson(bytes: list[int]) -> dict
+    The dict of BSON bytes.
