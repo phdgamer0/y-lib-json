@@ -16,7 +16,7 @@ This will automatically clone the repository, build the shared library (`liby-js
 
 ```ymm
 import Json
-from Json import *
+import * from Json
 
 define function main(): {
     data = Json.parse("{\"name\": \"Alice\", \"score\": 100}")

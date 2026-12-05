@@ -3,7 +3,7 @@ PURPOSE: JSON serialisation and deserialisation using the nlohmann/json library.
 
 Import examples:
     import Json
-    from Json import ParseJson, StringifyJson, IsValidJson
+    import ParseJson, StringifyJson, IsValidJson from Json
 
 ────────────────────────────────────────────────────────────────────────────
 NAME
