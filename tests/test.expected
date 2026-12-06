@@ -8,26 +8,79 @@ false true false true
     2
   ]
 }
+{
+	"k": [
+		1,
+		2
+	]
+}
 {"x":1,"y":2}
+true
+"café ✓" "caf\u00e9 \u2713"
+"a�b" "ab"
+ValueError
 true
 ymm b
 true
-ada false true
+[1, {"j" : 4}]
+0 OBJECT_START None
+1 KEY a
+1 ARRAY_START None
+2 VALUE 7
+1 ARRAY_END [7]
+0 OBJECT_END {"a" : [7]}
+ada false true /users/0/name /users/0/name
+["users", "0", "name"] /users/0 true true /users/0/name/x /users/0/name/3
+/a~1b/m~0n ["a/b", "m~n"] 1 true {"name" : "bob"}
+[1] bo {"name" : "ada"}
+{"x":{"y":[5]}} [1,2]
+bob
 2 true
-{"users":[{"name":"ada"},{"name":"bo"}]}
-{"users":[{"age":36,"name":"ada"},{"name":"bob"}]}
-true
+{"a/b":{"m~n":1},"users":[{"name":"ada"},{"name":"bo"}]}
+{"b":[1],"c":1,"d":[1]}
+true []
 {"a":1,"c":3}
-true true true true
-[130, 1, 2] [162, 104, 105]
-instance true
-Json.ParseJson: argument 1 'text' must be str, got int
-instance
-Json.StringifyJson: a function has no JSON form
-Json.StringifyJson: a dict key must be a str, number or bool to become a JSON key, got list
-Json.StringifyJson: the value contains itself
-Json.FromCbor: every element must be an int from 0 to 255
-instance
-Json.ReadJsonFile: cannot open 'missing.json'
-Json.ToBson: argument 1 'value' must be dict, got list
-Json.StringifyJson: the integer 1180591620717411303424 does not fit a JSON number here (limit 18446744073709551615)
+true true true true true
+[130, 1, 2] [162, 104, 105] [91, 105, 1, 105, 2, 105, 3, 93] [91, 36, 105, 35, 105, 3, 1, 2, 3] [91, 36, 105, 35, 105, 3, 1, 2, 3]
+1 [7]
+[1, 2] [7]
+ParseError true
+Json.parse: argument 1 'text' must be str, got int
+ParseError
+ParseError
+Json.parse: argument 3 'filter' must be function, got int
+ValueError filter failed
+Json.stringify: a function has no JSON form
+Json.stringify: a dict key must be a str, number or bool to become a JSON key, got list
+Json.stringify: indent must be from -1 (one line) to 1000, got -5
+Json.stringify: indent_char must be one character
+Json.stringify: argument 5 'invalid_utf8' must be Utf8Handling, got int
+Json.stringify takes 1 to 5 argument(s), got 0
+Json.stringify: the value contains itself
+Json.stringify: the integer 1180591620717411303424 does not fit a JSON number here (limit 18446744073709551615)
+Json.read_file: cannot open 'missing.json'
+Json.write_file: cannot write 'no_such_dir/out.json'
+ValueError Json.Pointer: [json.exception.parse_error.107] parse error at byte 1: JSON pointer must be empty or begin with '/' - was: 'no slash'
+Json.Pointer: argument 1 'path' must be str, got int
+KeyError
+KeyError
+KeyError
+KeyError
+Json.Pointer.from_tokens: argument 1 'tokens' must be list[str | int], got list
+Json.Pointer.child: argument 1 'token' must be str | int, got list
+Json.Pointer.get takes 1 argument(s), got 0
+ValueError
+KeyError
+Json.patch: argument 2 'operations' must be list, got int
+ValueError
+Json.from_binary: every element must be an int from 0 to 255
+ParseError
+ParseError
+Json.from_binary: argument 2 'format' must be BinaryFormat, got str
+ParseError
+Json.from_binary: argument 4 'cbor_tags' must be CborTags, got int
+Json.from_binary: cbor_tags applies to CBOR only
+ValueError
+Json.to_binary: use_size and use_type apply to UBJSON and BJDATA only
+Json.to_binary: use_type needs use_size
+Json.to_binary: argument 2 'format' must be BinaryFormat, got int

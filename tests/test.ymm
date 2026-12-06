@@ -1,5 +1,4 @@
 import Json
-import * from Json
 
 define class Point: {
     #public:
@@ -11,49 +10,111 @@ define class Point: {
     #private:
 }
 
+define function keep_small(_depth, event, value): {
+    if event === Json.ParseEvent.VALUE and typeof(value) === "integer" and value > 10: { return false }
+    return true
+}
+define function trace(depth, event, value): {
+    println(depth, Json.ParseEvent.name(event), value)
+    return true
+}
+define function boom(_depth, _event, _value): { throw ValueError("filter failed") }
+
 define function errors(): {
-    try: { ParseJson("{bad") } catch Error as e do: { println(typeof(e), e.message.startswith("Json.ParseJson: invalid input at byte 2")) }
-    try: { ParseJson(5) } catch Error as e do: { println(e.message) }
-    try: { Pointer({"a": 1}, "/zzz") } catch Error as e do: { println(typeof(e)) }
-    try: { StringifyJson(println) } catch Error as e do: { println(e.message) }
-    try: { StringifyJson({[1]: 2}) } catch Error as e do: { println(e.message) }
+    try: { Json.parse("{bad") } catch Error as e do: { println(e.__class_name__, e.message.startswith("Json.parse: invalid input at byte 2")) }
+    try: { Json.parse(5) } catch Error as e do: { println(e.message) }
+    try: { Json.parse("[1] x") } catch Error as e do: { println(e.__class_name__) }
+    try: { Json.parse("") } catch Error as e do: { println(e.__class_name__) }
+    try: { Json.parse("[1]", false, 5) } catch Error as e do: { println(e.message) }
+    try: { Json.parse("[1]", false, boom) } catch Error as e do: { println(e.__class_name__, e.message) }
+    try: { Json.stringify(println) } catch Error as e do: { println(e.message) }
+    try: { Json.stringify({[1]: 2}) } catch Error as e do: { println(e.message) }
+    try: { Json.stringify([1], -5) } catch Error as e do: { println(e.message) }
+    try: { Json.stringify([1], 2, false, "ab") } catch Error as e do: { println(e.message) }
+    try: { Json.stringify([1], 2, false, " ", 9) } catch Error as e do: { println(e.message) }
+    try: { Json.stringify() } catch Error as e do: { println(e.message) }
     let loop = [1]
     loop.append(loop)
-    try: { StringifyJson(loop) } catch Error as e do: { println(e.message) }
-    try: { FromCbor([300]) } catch Error as e do: { println(e.message) }
-    try: { FromCbor([255, 255]) } catch Error as e do: { println(typeof(e)) }
-    try: { ReadJsonFile("missing.json") } catch Error as e do: { println(e.message) }
-    try: { ToBson([1, 2]) } catch Error as e do: { println(e.message) }
-    try: { StringifyJson(2 ** 70) } catch Error as e do: { println(e.message) }
+    try: { Json.stringify(loop) } catch Error as e do: { println(e.message) }
+    try: { Json.stringify(2 ** 70) } catch Error as e do: { println(e.message) }
+    try: { Json.read_file("missing.json") } catch Error as e do: { println(e.message) }
+    try: { Json.write_file("no_such_dir/out.json", 1) } catch Error as e do: { println(e.message) }
+    try: { Json.Pointer("no slash") } catch Error as e do: { println(e.__class_name__, e.message) }
+    try: { Json.Pointer(5) } catch Error as e do: { println(e.message) }
+    try: { Json.Pointer("/zzz").get({"a": 1}) } catch Error as e do: { println(e.__class_name__) }
+    try: { Json.Pointer("/0").get([1, 2]) } catch Error as e do: { println(e.__class_name__) }
+    try: { Json.Pointer("/5").get([1, 2]) } catch Error as e do: { println(e.__class_name__) }
+    try: { Json.Pointer("/a").remove({"b": 1}) } catch Error as e do: { println(e.__class_name__) }
+    try: { Json.Pointer("/a/b").set({"a": 5}, 1) } catch Error as e do: { println(e.__class_name__) }
+    try: { Json.Pointer.from_tokens([1.5]) } catch Error as e do: { println(e.message) }
+    try: { Json.Pointer("/a").child([1]) } catch Error as e do: { println(e.message) }
+    try: { Json.Pointer("/a").get() } catch Error as e do: { println(e.message) }
+    try: { Json.patch({"a": 1}, [{"op": "test", "path": "/a", "value": 2}]) } catch Error as e do: { println(e.__class_name__) }
+    try: { Json.patch({"a": 1}, [{"op": "remove", "path": "/b"}]) } catch Error as e do: { println(e.__class_name__) }
+    try: { Json.patch({"a": 1}, 5) } catch Error as e do: { println(e.message) }
+    try: { Json.from_flat_dict({"/a": 1, "b": 2}) } catch Error as e do: { println(e.__class_name__) }
+    try: { Json.from_binary([300], Json.BinaryFormat.CBOR) } catch Error as e do: { println(e.message) }
+    try: { Json.from_binary([255, 255], Json.BinaryFormat.CBOR) } catch Error as e do: { println(e.__class_name__) }
+    try: { Json.from_binary([1, 2, 3], Json.BinaryFormat.BSON) } catch Error as e do: { println(e.__class_name__) }
+    try: { Json.from_binary([1], "cbor") } catch Error as e do: { println(e.message) }
+    try: { Json.from_binary([0xd8, 0x20, 0x01], Json.BinaryFormat.CBOR) } catch Error as e do: { println(e.__class_name__) }
+    try: { Json.from_binary([1], Json.BinaryFormat.CBOR, true, 9) } catch Error as e do: { println(e.message) }
+    try: { Json.from_binary([1], Json.BinaryFormat.BSON, true, Json.CborTags.IGNORE) } catch Error as e do: { println(e.message) }
+    try: { Json.to_binary([1, 2], Json.BinaryFormat.BSON) } catch Error as e do: { println(e.__class_name__) }
+    try: { Json.to_binary([1], Json.BinaryFormat.CBOR, true) } catch Error as e do: { println(e.message) }
+    try: { Json.to_binary([1], Json.BinaryFormat.UBJSON, false, true) } catch Error as e do: { println(e.message) }
+    try: { Json.to_binary([1], 99) } catch Error as e do: { println(e.message) }
 }
 
 define function main(): {
-    let d = ParseJson("{\"a\": [1, 2.5, \"x\", true, null], \"b\": {\"c\": 3}, \"big\": 18446744073709551615}")
+    let d = Json.parse("{\"a\": [1, 2.5, \"x\", true, null], \"b\": {\"c\": 3}, \"big\": 18446744073709551615}")
     println(typeof(d), d["a"][1], d["b"]["c"], length(d["a"]), d["a"][4], typeof(d["big"]), d["big"])
-    println(IsValidJson("{bad"), IsValidJson("[1]"), IsValidJson("[1] // c"), IsValidJson("[1] // c", true))
-    println(StringifyJson([1, "two", 3.5, None, true, (1, 2), <1.5, 2.5>]))
-    println(StringifyJson({"b": 1, "a": {"z": [], "y": {}}, 3: "int key"}))
-    println(StringifyJson({"k": [1, 2]}, 2))
-    println(StringifyJson(Point(1, 2)))
-    println(ParseJson(StringifyJson(d)) === d)
+    println(Json.is_valid("{bad"), Json.is_valid("[1]"), Json.is_valid("[1] // c"), Json.is_valid("[1] // c", true))
+    println(Json.stringify([1, "two", 3.5, None, true, (1, 2), <1.5, 2.5>]))
+    println(Json.stringify({"b": 1, "a": {"z": [], "y": {}}, 3: "int key"}))
+    println(Json.stringify({"k": [1, 2]}, 2))
+    println(Json.stringify({"k": [1, 2]}, 1, false, "\t"))
+    println(Json.stringify(Point(1, 2)))
+    println(Json.parse(Json.stringify(d)) === d)
+    println(Json.stringify("café ✓"), Json.stringify("café ✓", -1, true))
+    let bad = "a\xffb"
+    println(Json.stringify(bad, -1, false, " ", Json.Utf8Handling.REPLACE), Json.stringify(bad, -1, false, " ", Json.Utf8Handling.IGNORE))
+    try: { Json.stringify(bad) } catch Error as e do: { println(e.__class_name__) }
+    println(Json.version().startswith("3."))
 
-    let c = ReadJsonFile("data.jsonc", true)
+    let c = Json.read_file("data.jsonc", true)
     println(c["name"], c["tags"][1])
-    WriteJsonFile("out.json", {"n": [1, 2, 3]}, 1)
-    println(ReadJsonFile("out.json") === {"n": [1, 2, 3]})
+    Json.write_file("out.json", {"n": [1, 2, 3]}, 1)
+    println(Json.read_file("out.json") === {"n": [1, 2, 3]})
 
-    let doc = {"users": [{"name": "ada", "age": 36}, {"name": "bob"}]}
-    println(Pointer(doc, "/users/0/name"), HasPointer(doc, "/users/1/age"), HasPointer(doc, "/users/1/name"))
-    let flat = Flatten({"a": {"b": [1, 2]}})
-    println(flat["/a/b/1"], Unflatten(flat) === {"a": {"b": [1, 2]}})
-    let patched = Patch(doc, [{"op": "replace", "path": "/users/1/name", "value": "bo"}, {"op": "remove", "path": "/users/0/age"}])
-    println(StringifyJson(patched))
-    println(StringifyJson(doc))
-    println(Patch(doc, Diff(doc, patched)) === patched)
-    println(StringifyJson(MergePatch({"a": 1, "b": 2}, {"b": None, "c": 3})))
+    ~ a parse filter sees every part
+    println(Json.parse("[1, 20, {\"k\": 30, \"j\": 4}]", false, keep_small))
+    Json.parse("{\"a\": [7]}", false, trace)
 
+    ~ pointers
+    let doc = {"users": [{"name": "ada", "age": 36}, {"name": "bob"}], "a/b": {"m~n": 1}}
+    let p = Json.Pointer("/users/0/name")
+    println(p.get(doc), Json.Pointer("/users/1/age").has(doc), Json.Pointer("/users/1/name").has(doc), p.to_string(), p)
+    println(p.tokens(), p.parent().to_string(), p.parent().parent().parent().is_root(), p.parent().parent().parent().parent().is_root(), p.child("x").to_string(), p.child(3).to_string())
+    let esc = Json.Pointer.from_tokens(["a/b", "m~n"])
+    println(esc, esc.tokens(), esc.get(doc), Json.Pointer.from_tokens([]).is_root(), Json.Pointer.from_tokens(["users", 1]).get(doc))
+    println(Json.Pointer("").get([1]), Json.Pointer("/users/1/name").set(doc, "bo")["users"][1]["name"], Json.Pointer("/users/0/age").remove(doc)["users"][0])
+    println(Json.stringify(Json.Pointer("/x/y/0").set({}, 5)), Json.stringify(Json.Pointer("/-").set([1], 2)))
+    println(doc["users"][1]["name"])
+
+    let flat = Json.to_flat_dict({"a": {"b": [1, 2]}})
+    println(flat["/a/b/1"], Json.from_flat_dict(flat) === {"a": {"b": [1, 2]}})
+    let patched = Json.patch(doc, [{"op": "replace", "path": "/users/1/name", "value": "bo"}, {"op": "remove", "path": "/users/0/age"}])
+    println(Json.stringify(patched))
+    println(Json.stringify(Json.patch({"a": 1}, [{"op": "add", "path": "/b", "value": [1]}, {"op": "move", "from": "/a", "path": "/c"}, {"op": "copy", "from": "/b", "path": "/d"}, {"op": "test", "path": "/c", "value": 1}])))
+    println(Json.patch(doc, Json.diff(doc, patched)) === patched, Json.diff({"a": 1}, {"a": 1}))
+    println(Json.stringify(Json.merge_patch({"a": 1, "b": 2}, {"b": None, "c": 3})))
+
+    let F = Json.BinaryFormat
     let v = {"s": "text", "n": [1, -2, 3.5], "t": true, "z": None}
-    println(FromCbor(ToCbor(v)) === v, FromMsgPack(ToMsgPack(v)) === v, FromUbjson(ToUbjson(v)) === v, FromBson(ToBson(v)) === v)
-    println(ToCbor([1, 2]), ToMsgPack("hi"))
+    println(Json.from_binary(Json.to_binary(v, F.CBOR), F.CBOR) === v, Json.from_binary(Json.to_binary(v, F.MSGPACK), F.MSGPACK) === v, Json.from_binary(Json.to_binary(v, F.UBJSON), F.UBJSON) === v, Json.from_binary(Json.to_binary(v, F.BSON), F.BSON) === v, Json.from_binary(Json.to_binary(v, F.BJDATA), F.BJDATA) === v)
+    println(Json.to_binary([1, 2], F.CBOR), Json.to_binary("hi", F.MSGPACK), Json.to_binary([1, 2, 3], F.UBJSON), Json.to_binary([1, 2, 3], F.UBJSON, true, true), Json.to_binary([1, 2, 3], F.BJDATA, true, true))
+    println(Json.from_binary([0xd8, 0x20, 0x01], F.CBOR, false, Json.CborTags.IGNORE), Json.from_binary([0xd8, 0x20, 0x41, 7], F.CBOR, false, Json.CborTags.STORE))
+    println(Json.from_binary([0x82, 1, 2, 0xff], F.CBOR, false), Json.from_binary([0x41, 7], F.CBOR))
     errors()
 }

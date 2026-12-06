@@ -6,81 +6,121 @@ Import:
     import * from Json
 
 ----------------------------------------------------------------------------
-FUNCTION: Json.ParseJson(text: str, comments?: bool) -> any
-    Parse JSON text. With comments true, // and /* */ comments are skipped. Raises ParseError with the byte position.
+FUNCTION: Json.parse(text: str, comments?: bool, filter?: function) -> any
+    Parse JSON text. With comments true, // and /* */ comments are skipped. filter, a function (depth, event, value) that returns true to keep and false to drop, is called for every part while parsing (event is a ParseEvent); use it to skip keys or parts early. Raises ParseError with the byte position.
 
 ----------------------------------------------------------------------------
-FUNCTION: Json.IsValidJson(text: str, comments?: bool) -> bool
-    True when the text is valid JSON.
+FUNCTION: Json.is_valid(text: str, comments?: bool) -> bool
+    True when the text is valid JSON (with comments true, // and /* */ comments are allowed).
 
 ----------------------------------------------------------------------------
-FUNCTION: Json.StringifyJson(value: any, indent?: int) -> str
-    JSON text of a value; keys in alphabetical order. indent is the number of spaces per level (default: one line). Accepts None, bool, int, float, str, list, tuple, vector, set, dict (keys become text) and objects (their fields).
+FUNCTION: Json.stringify(value: any, indent?: int, ensure_ascii?: bool, indent_char?: str, invalid_utf8?: Utf8Handling) -> str
+    JSON text of a value. Accepts None, bool, int, float, str, list, tuple, vector, set, dict (keys become text) and objects (their fields). Keys come out in alphabetical order. indent is the number of spaces per level (default -1: one line); ensure_ascii true writes every non-ASCII character as \uXXXX; indent_char replaces the space; invalid_utf8 says what to do with bytes that are not UTF-8: STRICT (default) raises, REPLACE writes U+FFFD, IGNORE drops them.
 
 ----------------------------------------------------------------------------
-FUNCTION: Json.ReadJsonFile(path: str, comments?: bool) -> any
+FUNCTION: Json.read_file(path: str, comments?: bool) -> any
     Parse a JSON file.
 
 ----------------------------------------------------------------------------
-FUNCTION: Json.WriteJsonFile(path: str, value: any, indent?: int) -> None
-    Write a value to a file as JSON text.
+FUNCTION: Json.write_file(path: str, value: any, indent?: int, ensure_ascii?: bool, indent_char?: str, invalid_utf8?: Utf8Handling) -> None
+    Write a value to a file as JSON text, followed by a newline. Accepts None, bool, int, float, str, list, tuple, vector, set, dict (keys become text) and objects (their fields). Keys come out in alphabetical order. indent is the number of spaces per level (default -1: one line); ensure_ascii true writes every non-ASCII character as \uXXXX; indent_char replaces the space; invalid_utf8 says what to do with bytes that are not UTF-8: STRICT (default) raises, REPLACE writes U+FFFD, IGNORE drops them.
 
 ----------------------------------------------------------------------------
-FUNCTION: Json.Pointer(value: any, path: str) -> any
-    The part of a value named by a JSON Pointer (RFC 6901), for example "/users/0/name". Raises KeyError when the path does not exist.
+FUNCTION: Json.version() -> str
+    The version of the JSON library (nlohmann/json) built in.
 
 ----------------------------------------------------------------------------
-FUNCTION: Json.HasPointer(value: any, path: str) -> bool
-    True when the JSON Pointer names a part of the value.
+FUNCTION: Json.to_flat_dict(value: any) -> dict
+    A flat dict from JSON Pointer text to scalar value.
 
 ----------------------------------------------------------------------------
-FUNCTION: Json.Flatten(value: any) -> dict
-    A flat dict from JSON Pointer to scalar value.
+FUNCTION: Json.from_flat_dict(flat: dict) -> any
+    The reverse of to_flat_dict.
 
 ----------------------------------------------------------------------------
-FUNCTION: Json.Unflatten(flat: dict) -> any
-    The reverse of Flatten.
+FUNCTION: Json.patch(value: any, operations: list) -> any
+    A copy of the value with a JSON Patch (RFC 6902) applied: a list of {"op", "path", "value"} dicts, op being add, remove, replace, move, copy or test. A failed test or a missing path raises.
 
 ----------------------------------------------------------------------------
-FUNCTION: Json.Patch(value: any, patch: list) -> any
-    A copy of the value with a JSON Patch (RFC 6902) applied: a list of {"op", "path", "value"} dicts.
-
-----------------------------------------------------------------------------
-FUNCTION: Json.Diff(source: any, target: any) -> list
+FUNCTION: Json.diff(source: any, target: any) -> list
     The JSON Patch that turns source into target.
 
 ----------------------------------------------------------------------------
-FUNCTION: Json.MergePatch(value: any, patch: any) -> any
+FUNCTION: Json.merge_patch(value: any, patch: any) -> any
     A copy of the value with a JSON Merge Patch (RFC 7386) applied: keys in the patch replace, None removes.
 
 ----------------------------------------------------------------------------
-FUNCTION: Json.ToCbor(value: any) -> list[int]
-    CBOR bytes of a value. Bytes are a list of ints from 0 to 255.
+FUNCTION: Json.to_binary(value: any, format: BinaryFormat, use_size?: bool, use_type?: bool) -> list[int]
+    The value in a binary form, as bytes (a list of ints from 0 to 255). BSON takes a dict. use_size and use_type (UBJSON and BJDATA only) write optimized containers: size counts, and one type for a uniform array.
 
 ----------------------------------------------------------------------------
-FUNCTION: Json.FromCbor(bytes: list[int]) -> any
-    The value of CBOR bytes.
+FUNCTION: Json.from_binary(bytes: list[int], format: BinaryFormat, strict?: bool, cbor_tags?: CborTags) -> any
+    The value of bytes in a binary form. strict (default true) refuses bytes left over after the value. cbor_tags (CBOR only) says what to do with tags. Binary strings come back as bytes (a list of ints).
 
 ----------------------------------------------------------------------------
-FUNCTION: Json.ToMsgPack(value: any) -> list[int]
-    MessagePack bytes of a value. Bytes are a list of ints from 0 to 255.
+ENUM: Json.Utf8Handling
+    What stringify does with a str that holds bytes that are not UTF-8. Members: STRICT = 1, REPLACE = 2, IGNORE = 3
 
 ----------------------------------------------------------------------------
-FUNCTION: Json.FromMsgPack(bytes: list[int]) -> any
-    The value of MessagePack bytes.
+ENUM: Json.BinaryFormat
+    A binary form of JSON: CBOR (RFC 8949), MSGPACK (MessagePack), UBJSON, BSON (a dict only), BJDATA (Binary JData). Members: CBOR = 1, MSGPACK = 2, UBJSON = 3, BSON = 4, BJDATA = 5
 
 ----------------------------------------------------------------------------
-FUNCTION: Json.ToUbjson(value: any) -> list[int]
-    UBJSON bytes of a value. Bytes are a list of ints from 0 to 255.
+ENUM: Json.CborTags
+    What from_binary does with a CBOR tag: ERROR (the default), IGNORE the tag, or STORE it (the value is kept without its tag). Members: ERROR = 1, IGNORE = 2, STORE = 3
 
 ----------------------------------------------------------------------------
-FUNCTION: Json.FromUbjson(bytes: list[int]) -> any
-    The value of UBJSON bytes.
+ENUM: Json.ParseEvent
+    What a parse filter is told: an OBJECT_START or ARRAY_START, the matching OBJECT_END or ARRAY_END (with the finished value), a KEY (with the key text) or a VALUE. Members: OBJECT_START = 1, OBJECT_END = 2, ARRAY_START = 3, ARRAY_END = 4, KEY = 5, VALUE = 6
 
 ----------------------------------------------------------------------------
-FUNCTION: Json.ToBson(value: dict) -> list[int]
-    BSON bytes of a dict (BSON has no top-level array or scalar). Bytes are a list of ints from 0 to 255.
+CLASS: Json.Pointer
+    A JSON Pointer (RFC 6901): a path into a value, such as "/users/0/name". Made by Pointer(path) or Pointer.from_tokens(list). "" is the whole value; "~1" stands for a slash and "~0" for a tilde inside a key.
 
-----------------------------------------------------------------------------
-FUNCTION: Json.FromBson(bytes: list[int]) -> dict
-    The dict of BSON bytes.
+
+CONSTRUCTOR: Json.Pointer(path: str) -> Pointer
+    path is empty or starts with a slash.
+
+
+STATIC: Pointer.from_tokens(tokens: list[str | int]) -> Pointer
+    The pointer for a list of keys and indexes, escaped for you: from_tokens(["a/b", 0]) is "/a~1b/0".
+
+
+METHOD: Pointer.to_string() -> str
+    The pointer as text.
+
+
+METHOD: Pointer.__to_string__() -> str
+    The pointer as text.
+
+
+METHOD: Pointer.tokens() -> list[str]
+    The keys and indexes of the path, unescaped.
+
+
+METHOD: Pointer.is_root() -> bool
+    True for the empty pointer, which names the whole value.
+
+
+METHOD: Pointer.parent() -> Pointer
+    The pointer one level up (the root's parent is the root).
+
+
+METHOD: Pointer.child(token: str | int) -> Pointer
+    The pointer one level down, to a key or an index.
+
+
+METHOD: Pointer.get(value: any) -> any
+    The part of the value this pointer names. Raises KeyError when the path does not exist.
+
+
+METHOD: Pointer.has(value: any) -> bool
+    True when the pointer names a part of the value.
+
+
+METHOD: Pointer.set(value: any, new_value: any) -> any
+    A copy of the value with the named part replaced; missing objects and arrays on the way are made (the last array index may be one past the end, or "-" to append).
+
+
+METHOD: Pointer.remove(value: any) -> any
+    A copy of the value without the named part. Raises KeyError when the path does not exist.

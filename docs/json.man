@@ -4,82 +4,122 @@ Json \- JSON text and its binary forms. A JSON object is a dict with str keys, a
 .SH SYNOPSIS
 import Json
 .SH FUNCTION
-.B Json.ParseJson(text: str, comments?: bool) \-> any
+.B Json.parse(text: str, comments?: bool, filter?: function) \-> any
 .PP
-Parse JSON text. With comments true, // and /* */ comments are skipped. Raises ParseError with the byte position.
+Parse JSON text. With comments true, // and /* */ comments are skipped. filter, a function (depth, event, value) that returns true to keep and false to drop, is called for every part while parsing (event is a ParseEvent); use it to skip keys or parts early. Raises ParseError with the byte position.
 .SH FUNCTION
-.B Json.IsValidJson(text: str, comments?: bool) \-> bool
+.B Json.is_valid(text: str, comments?: bool) \-> bool
 .PP
-True when the text is valid JSON.
+True when the text is valid JSON (with comments true, // and /* */ comments are allowed).
 .SH FUNCTION
-.B Json.StringifyJson(value: any, indent?: int) \-> str
+.B Json.stringify(value: any, indent?: int, ensure_ascii?: bool, indent_char?: str, invalid_utf8?: Utf8Handling) \-> str
 .PP
-JSON text of a value; keys in alphabetical order. indent is the number of spaces per level (default: one line). Accepts None, bool, int, float, str, list, tuple, vector, set, dict (keys become text) and objects (their fields).
+JSON text of a value. Accepts None, bool, int, float, str, list, tuple, vector, set, dict (keys become text) and objects (their fields). Keys come out in alphabetical order. indent is the number of spaces per level (default \-1: one line); ensure_ascii true writes every non\-ASCII character as \\uXXXX; indent_char replaces the space; invalid_utf8 says what to do with bytes that are not UTF\-8: STRICT (default) raises, REPLACE writes U+FFFD, IGNORE drops them.
 .SH FUNCTION
-.B Json.ReadJsonFile(path: str, comments?: bool) \-> any
+.B Json.read_file(path: str, comments?: bool) \-> any
 .PP
 Parse a JSON file.
 .SH FUNCTION
-.B Json.WriteJsonFile(path: str, value: any, indent?: int) \-> None
+.B Json.write_file(path: str, value: any, indent?: int, ensure_ascii?: bool, indent_char?: str, invalid_utf8?: Utf8Handling) \-> None
 .PP
-Write a value to a file as JSON text.
+Write a value to a file as JSON text, followed by a newline. Accepts None, bool, int, float, str, list, tuple, vector, set, dict (keys become text) and objects (their fields). Keys come out in alphabetical order. indent is the number of spaces per level (default \-1: one line); ensure_ascii true writes every non\-ASCII character as \\uXXXX; indent_char replaces the space; invalid_utf8 says what to do with bytes that are not UTF\-8: STRICT (default) raises, REPLACE writes U+FFFD, IGNORE drops them.
 .SH FUNCTION
-.B Json.Pointer(value: any, path: str) \-> any
+.B Json.version() \-> str
 .PP
-The part of a value named by a JSON Pointer (RFC 6901), for example "/users/0/name". Raises KeyError when the path does not exist.
+The version of the JSON library (nlohmann/json) built in.
 .SH FUNCTION
-.B Json.HasPointer(value: any, path: str) \-> bool
+.B Json.to_flat_dict(value: any) \-> dict
 .PP
-True when the JSON Pointer names a part of the value.
+A flat dict from JSON Pointer text to scalar value.
 .SH FUNCTION
-.B Json.Flatten(value: any) \-> dict
+.B Json.from_flat_dict(flat: dict) \-> any
 .PP
-A flat dict from JSON Pointer to scalar value.
+The reverse of to_flat_dict.
 .SH FUNCTION
-.B Json.Unflatten(flat: dict) \-> any
+.B Json.patch(value: any, operations: list) \-> any
 .PP
-The reverse of Flatten.
+A copy of the value with a JSON Patch (RFC 6902) applied: a list of {"op", "path", "value"} dicts, op being add, remove, replace, move, copy or test. A failed test or a missing path raises.
 .SH FUNCTION
-.B Json.Patch(value: any, patch: list) \-> any
-.PP
-A copy of the value with a JSON Patch (RFC 6902) applied: a list of {"op", "path", "value"} dicts.
-.SH FUNCTION
-.B Json.Diff(source: any, target: any) \-> list
+.B Json.diff(source: any, target: any) \-> list
 .PP
 The JSON Patch that turns source into target.
 .SH FUNCTION
-.B Json.MergePatch(value: any, patch: any) \-> any
+.B Json.merge_patch(value: any, patch: any) \-> any
 .PP
 A copy of the value with a JSON Merge Patch (RFC 7386) applied: keys in the patch replace, None removes.
 .SH FUNCTION
-.B Json.ToCbor(value: any) \-> list[int]
+.B Json.to_binary(value: any, format: BinaryFormat, use_size?: bool, use_type?: bool) \-> list[int]
 .PP
-CBOR bytes of a value. Bytes are a list of ints from 0 to 255.
+The value in a binary form, as bytes (a list of ints from 0 to 255). BSON takes a dict. use_size and use_type (UBJSON and BJDATA only) write optimized containers: size counts, and one type for a uniform array.
 .SH FUNCTION
-.B Json.FromCbor(bytes: list[int]) \-> any
+.B Json.from_binary(bytes: list[int], format: BinaryFormat, strict?: bool, cbor_tags?: CborTags) \-> any
 .PP
-The value of CBOR bytes.
-.SH FUNCTION
-.B Json.ToMsgPack(value: any) \-> list[int]
+The value of bytes in a binary form. strict (default true) refuses bytes left over after the value. cbor_tags (CBOR only) says what to do with tags. Binary strings come back as bytes (a list of ints).
+.SH ENUM
+.B Json.Utf8Handling
 .PP
-MessagePack bytes of a value. Bytes are a list of ints from 0 to 255.
-.SH FUNCTION
-.B Json.FromMsgPack(bytes: list[int]) \-> any
+What stringify does with a str that holds bytes that are not UTF\-8. Members: STRICT = 1, REPLACE = 2, IGNORE = 3
+.SH ENUM
+.B Json.BinaryFormat
 .PP
-The value of MessagePack bytes.
-.SH FUNCTION
-.B Json.ToUbjson(value: any) \-> list[int]
+A binary form of JSON: CBOR (RFC 8949), MSGPACK (MessagePack), UBJSON, BSON (a dict only), BJDATA (Binary JData). Members: CBOR = 1, MSGPACK = 2, UBJSON = 3, BSON = 4, BJDATA = 5
+.SH ENUM
+.B Json.CborTags
 .PP
-UBJSON bytes of a value. Bytes are a list of ints from 0 to 255.
-.SH FUNCTION
-.B Json.FromUbjson(bytes: list[int]) \-> any
+What from_binary does with a CBOR tag: ERROR (the default), IGNORE the tag, or STORE it (the value is kept without its tag). Members: ERROR = 1, IGNORE = 2, STORE = 3
+.SH ENUM
+.B Json.ParseEvent
 .PP
-The value of UBJSON bytes.
-.SH FUNCTION
-.B Json.ToBson(value: dict) \-> list[int]
+What a parse filter is told: an OBJECT_START or ARRAY_START, the matching OBJECT_END or ARRAY_END (with the finished value), a KEY (with the key text) or a VALUE. Members: OBJECT_START = 1, OBJECT_END = 2, ARRAY_START = 3, ARRAY_END = 4, KEY = 5, VALUE = 6
+.SH CLASS
+.B Json.Pointer
 .PP
-BSON bytes of a dict (BSON has no top\-level array or scalar). Bytes are a list of ints from 0 to 255.
-.SH FUNCTION
-.B Json.FromBson(bytes: list[int]) \-> dict
+A JSON Pointer (RFC 6901): a path into a value, such as "/users/0/name". Made by Pointer(path) or Pointer.from_tokens(list). "" is the whole value; "~1" stands for a slash and "~0" for a tilde inside a key.
+.SH CONSTRUCTOR
+.B Json.Pointer(path: str) \-> Pointer
 .PP
-The dict of BSON bytes.
+path is empty or starts with a slash.
+.SH STATIC
+.B Pointer.from_tokens(tokens: list[str | int]) \-> Pointer
+.PP
+The pointer for a list of keys and indexes, escaped for you: from_tokens(["a/b", 0]) is "/a~1b/0".
+.SH METHOD
+.B Pointer.to_string() \-> str
+.PP
+The pointer as text.
+.SH METHOD
+.B Pointer.__to_string__() \-> str
+.PP
+The pointer as text.
+.SH METHOD
+.B Pointer.tokens() \-> list[str]
+.PP
+The keys and indexes of the path, unescaped.
+.SH METHOD
+.B Pointer.is_root() \-> bool
+.PP
+True for the empty pointer, which names the whole value.
+.SH METHOD
+.B Pointer.parent() \-> Pointer
+.PP
+The pointer one level up (the root's parent is the root).
+.SH METHOD
+.B Pointer.child(token: str | int) \-> Pointer
+.PP
+The pointer one level down, to a key or an index.
+.SH METHOD
+.B Pointer.get(value: any) \-> any
+.PP
+The part of the value this pointer names. Raises KeyError when the path does not exist.
+.SH METHOD
+.B Pointer.has(value: any) \-> bool
+.PP
+True when the pointer names a part of the value.
+.SH METHOD
+.B Pointer.set(value: any, new_value: any) \-> any
+.PP
+A copy of the value with the named part replaced; missing objects and arrays on the way are made (the last array index may be one past the end, or "\-" to append).
+.SH METHOD
+.B Pointer.remove(value: any) \-> any
+.PP
+A copy of the value without the named part. Raises KeyError when the path does not exist.
