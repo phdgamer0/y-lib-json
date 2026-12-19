@@ -6,7 +6,7 @@ Import:
     import * from Json
 
 ----------------------------------------------------------------------------
-FUNCTION: Json.parse(text: str, comments?: bool, filter?: function) -> any
+FUNCTION: Json.parse(text: str, comments?: bool, filter?: function) -> json
     Parse JSON text. With comments true, // and /* */ comments are skipped. filter, a function (depth, event, value) that returns true to keep and false to drop, is called for every part while parsing (event is a ParseEvent); use it to skip keys or parts early. Raises ParseError with the byte position.
 
 ----------------------------------------------------------------------------
@@ -18,7 +18,7 @@ FUNCTION: Json.stringify(value: any, indent?: int, ensure_ascii?: bool, indent_c
     JSON text of a value. Accepts None, bool, int, float, str, list, tuple, vector, set, dict (keys become text) and objects (their fields). Keys come out in alphabetical order. indent is the number of spaces per level (default -1: one line); ensure_ascii true writes every non-ASCII character as \uXXXX; indent_char replaces the space; invalid_utf8 says what to do with bytes that are not UTF-8: STRICT (default) raises, REPLACE writes U+FFFD, IGNORE drops them.
 
 ----------------------------------------------------------------------------
-FUNCTION: Json.read_file(path: str, comments?: bool) -> any
+FUNCTION: Json.read_file(path: str, comments?: bool) -> json
     Parse a JSON file.
 
 ----------------------------------------------------------------------------
@@ -34,11 +34,11 @@ FUNCTION: Json.to_flat_dict(value: any) -> dict
     A flat dict from JSON Pointer text to scalar value.
 
 ----------------------------------------------------------------------------
-FUNCTION: Json.from_flat_dict(flat: dict) -> any
+FUNCTION: Json.from_flat_dict(flat: dict) -> json
     The reverse of to_flat_dict.
 
 ----------------------------------------------------------------------------
-FUNCTION: Json.patch(value: any, operations: list) -> any
+FUNCTION: Json.patch(value: any, operations: list) -> json
     A copy of the value with a JSON Patch (RFC 6902) applied: a list of {"op", "path", "value"} dicts, op being add, remove, replace, move, copy or test. A failed test or a missing path raises.
 
 ----------------------------------------------------------------------------
@@ -46,7 +46,7 @@ FUNCTION: Json.diff(source: any, target: any) -> list
     The JSON Patch that turns source into target.
 
 ----------------------------------------------------------------------------
-FUNCTION: Json.merge_patch(value: any, patch: any) -> any
+FUNCTION: Json.merge_patch(value: any, patch: any) -> json
     A copy of the value with a JSON Merge Patch (RFC 7386) applied: keys in the patch replace, None removes.
 
 ----------------------------------------------------------------------------
@@ -54,7 +54,7 @@ FUNCTION: Json.to_binary(value: any, format: BinaryFormat, use_size?: bool, use_
     The value in a binary form, as bytes (a list of ints from 0 to 255). BSON takes a dict. use_size and use_type (UBJSON and BJDATA only) write optimized containers: size counts, and one type for a uniform array.
 
 ----------------------------------------------------------------------------
-FUNCTION: Json.from_binary(bytes: list[int], format: BinaryFormat, strict?: bool, cbor_tags?: CborTags) -> any
+FUNCTION: Json.from_binary(bytes: list[int], format: BinaryFormat, strict?: bool, cbor_tags?: CborTags) -> json
     The value of bytes in a binary form. strict (default true) refuses bytes left over after the value. cbor_tags (CBOR only) says what to do with tags. Binary strings come back as bytes (a list of ints).
 
 ----------------------------------------------------------------------------
@@ -110,7 +110,7 @@ METHOD: Pointer.child(token: str | int) -> Pointer
     The pointer one level down, to a key or an index.
 
 
-METHOD: Pointer.get(value: any) -> any
+METHOD: Pointer.get(value: any) -> json
     The part of the value this pointer names. Raises KeyError when the path does not exist.
 
 
@@ -118,9 +118,9 @@ METHOD: Pointer.has(value: any) -> bool
     True when the pointer names a part of the value.
 
 
-METHOD: Pointer.set(value: any, new_value: any) -> any
+METHOD: Pointer.set(value: any, new_value: any) -> json
     A copy of the value with the named part replaced; missing objects and arrays on the way are made (the last array index may be one past the end, or "-" to append).
 
 
-METHOD: Pointer.remove(value: any) -> any
+METHOD: Pointer.remove(value: any) -> json
     A copy of the value without the named part. Raises KeyError when the path does not exist.

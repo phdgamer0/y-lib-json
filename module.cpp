@@ -152,6 +152,7 @@ enum Fmt { CBOR = 1, MSGPACK, UBJSON, BSON, BJDATA };
 
 extern "C" void YlangLoadModule(std::shared_ptr<Env> env, const std::vector<std::string> &symbols) {
 	Module m(env, symbols, "Json", "JSON text and its binary forms. A JSON object is a dict with str keys, an array is a list, null is None.");
+	m.version("0.1.2");
 	Caller call = m.caller();
 	const std::string valueDoc = " Accepts None, bool, int, float, str, list, tuple, vector, set, dict (keys become text) and objects (their fields). Keys come out in alphabetical order.";
 	m.enumeration("Utf8Handling", "What stringify does with a str that holds bytes that are not UTF-8.", {{"STRICT", 1}, {"REPLACE", 2}, {"IGNORE", 3}});
@@ -159,7 +160,7 @@ extern "C" void YlangLoadModule(std::shared_ptr<Env> env, const std::vector<std:
 	m.enumeration("CborTags", "What from_binary does with a CBOR tag: ERROR (the default), IGNORE the tag, or STORE it (the value is kept without its tag).", {{"ERROR", 1}, {"IGNORE", 2}, {"STORE", 3}});
 	m.enumeration("ParseEvent", "What a parse filter is told: an OBJECT_START or ARRAY_START, the matching OBJECT_END or ARRAY_END (with the finished value), a KEY (with the key text) or a VALUE.", {{"OBJECT_START", 1}, {"OBJECT_END", 2}, {"ARRAY_START", 3}, {"ARRAY_END", 4}, {"KEY", 5}, {"VALUE", 6}});
 
-	m.fn("parse", {{"text", "str"}, {"comments?", "bool"}, {"filter?", "function"}}, "any",
+	m.fn("parse", {{"text", "str"}, {"comments?", "bool"}, {"filter?", "function"}}, "json",
 		"Parse JSON text. With comments true, // and /* */ comments are skipped. filter, a function (depth, event, value) that returns true to keep and false to drop, is called for every part while parsing (event is a ParseEvent); use it to skip keys or parts early. Raises ParseError with the byte position.", [call](Args &a) {
 			return guard(a, "Json.parse", [&] {
 				bool comments = a.has(1) && a.b(1);
@@ -181,7 +182,7 @@ extern "C" void YlangLoadModule(std::shared_ptr<Env> env, const std::vector<std:
 	m.fn("stringify", withDump({{"value", "any"}}), "str", std::string("JSON text of a value.") + valueDoc + DUMP_DOC, [](Args &a) {
 		return guard(a, "Json.stringify", [&] { return Value::String(dumpOf(a, 1, toJson(a, 0, "Json.stringify"), "Json.stringify")); });
 	});
-	m.fn("read_file", {{"path", "str"}, {"comments?", "bool"}}, "any", "Parse a JSON file.", [](Args &a) {
+	m.fn("read_file", {{"path", "str"}, {"comments?", "bool"}}, "json", "Parse a JSON file.", [](Args &a) {
 		std::ifstream in(a.s(0));
 		if (!in)
 			throw FileNotFoundError("Json.read_file: cannot open '" + a.s(0) + "'", a.line, a.col);
@@ -241,20 +242,20 @@ extern "C" void YlangLoadModule(std::shared_ptr<Env> env, const std::vector<std:
 		static_cast<InstanceObject *>(v.ref.get())->fields[" path"] = Value::String(p.to_string());
 		return v;
 	});
-	P.method("get", {{"value", "any"}}, "any", "The part of the value this pointer names. Raises KeyError when the path does not exist.", [ptrOf](Args &a) {
+	P.method("get", {{"value", "any"}}, "json", "The part of the value this pointer names. Raises KeyError when the path does not exist.", [ptrOf](Args &a) {
 		return guard(a, "Json.Pointer.get", [&] { return toValue(toJson(a, 0, "Json.Pointer.get").at(ptrOf(a))); });
 	});
 	P.method("has", {{"value", "any"}}, "bool", "True when the pointer names a part of the value.", [ptrOf](Args &a) {
 		return guard(a, "Json.Pointer.has", [&] { return Value::Bool(toJson(a, 0, "Json.Pointer.has").contains(ptrOf(a))); });
 	});
-	P.method("set", {{"value", "any"}, {"new_value", "any"}}, "any", "A copy of the value with the named part replaced; missing objects and arrays on the way are made (the last array index may be one past the end, or \"-\" to append).", [ptrOf](Args &a) {
+	P.method("set", {{"value", "any"}, {"new_value", "any"}}, "json", "A copy of the value with the named part replaced; missing objects and arrays on the way are made (the last array index may be one past the end, or \"-\" to append).", [ptrOf](Args &a) {
 		return guard(a, "Json.Pointer.set", [&] {
 			json j = toJson(a, 0, "Json.Pointer.set");
 			j[ptrOf(a)] = toJson(a, 1, "Json.Pointer.set");
 			return toValue(j);
 		});
 	});
-	P.method("remove", {{"value", "any"}}, "any", "A copy of the value without the named part. Raises KeyError when the path does not exist.", [ptrOf](Args &a) {
+	P.method("remove", {{"value", "any"}}, "json", "A copy of the value without the named part. Raises KeyError when the path does not exist.", [ptrOf](Args &a) {
 		return guard(a, "Json.Pointer.remove", [&] {
 			json j = toJson(a, 0, "Json.Pointer.remove");
 			json op = {{"op", "remove"}, {"path", a.self()->fields[" path"].asString()}};
@@ -265,16 +266,16 @@ extern "C" void YlangLoadModule(std::shared_ptr<Env> env, const std::vector<std:
 	m.fn("to_flat_dict", {{"value", "any"}}, "dict", "A flat dict from JSON Pointer text to scalar value.", [](Args &a) {
 		return guard(a, "Json.to_flat_dict", [&] { return toValue(toJson(a, 0, "Json.to_flat_dict").flatten()); });
 	});
-	m.fn("from_flat_dict", {{"flat", "dict"}}, "any", "The reverse of to_flat_dict.", [](Args &a) {
+	m.fn("from_flat_dict", {{"flat", "dict"}}, "json", "The reverse of to_flat_dict.", [](Args &a) {
 		return guard(a, "Json.from_flat_dict", [&] { return toValue(toJson(a, 0, "Json.from_flat_dict").unflatten()); });
 	});
-	m.fn("patch", {{"value", "any"}, {"operations", "list"}}, "any", "A copy of the value with a JSON Patch (RFC 6902) applied: a list of {\"op\", \"path\", \"value\"} dicts, op being add, remove, replace, move, copy or test. A failed test or a missing path raises.", [](Args &a) {
+	m.fn("patch", {{"value", "any"}, {"operations", "list"}}, "json", "A copy of the value with a JSON Patch (RFC 6902) applied: a list of {\"op\", \"path\", \"value\"} dicts, op being add, remove, replace, move, copy or test. A failed test or a missing path raises.", [](Args &a) {
 		return guard(a, "Json.patch", [&] { return toValue(toJson(a, 0, "Json.patch").patch(toJson(a, 1, "Json.patch"))); });
 	});
 	m.fn("diff", {{"source", "any"}, {"target", "any"}}, "list", "The JSON Patch that turns source into target.", [](Args &a) {
 		return guard(a, "Json.diff", [&] { return toValue(json::diff(toJson(a, 0, "Json.diff"), toJson(a, 1, "Json.diff"))); });
 	});
-	m.fn("merge_patch", {{"value", "any"}, {"patch", "any"}}, "any", "A copy of the value with a JSON Merge Patch (RFC 7386) applied: keys in the patch replace, None removes.", [](Args &a) {
+	m.fn("merge_patch", {{"value", "any"}, {"patch", "any"}}, "json", "A copy of the value with a JSON Merge Patch (RFC 7386) applied: keys in the patch replace, None removes.", [](Args &a) {
 		return guard(a, "Json.merge_patch", [&] {
 			json j = toJson(a, 0, "Json.merge_patch");
 			j.merge_patch(toJson(a, 1, "Json.merge_patch"));
@@ -296,7 +297,7 @@ extern "C" void YlangLoadModule(std::shared_ptr<Env> env, const std::vector<std:
 				return bytesOut(f == CBOR ? json::to_cbor(j) : f == MSGPACK ? json::to_msgpack(j) : f == UBJSON ? json::to_ubjson(j, size, type) : f == BSON ? json::to_bson(j) : json::to_bjdata(j, size, type));
 			});
 		});
-	m.fn("from_binary", {{"bytes", "list[int]"}, {"format", "BinaryFormat"}, {"strict?", "bool"}, {"cbor_tags?", "CborTags"}}, "any",
+	m.fn("from_binary", {{"bytes", "list[int]"}, {"format", "BinaryFormat"}, {"strict?", "bool"}, {"cbor_tags?", "CborTags"}}, "json",
 		"The value of bytes in a binary form. strict (default true) refuses bytes left over after the value. cbor_tags (CBOR only) says what to do with tags. Binary strings come back as bytes (a list of ints).", [](Args &a) {
 			return guard(a, "Json.from_binary", [&] {
 				long long f = a.i(1);

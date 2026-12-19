@@ -12,6 +12,10 @@ integer too big for an int comes back as a bigint (up to 18446744073709551615).
 | Binary | `Json.to_binary(value, format, use_size?, use_type?)`, `Json.from_binary(bytes, format, strict?, cbor_tags?)` with `Json.BinaryFormat.CBOR`, `MSGPACK`, `UBJSON`, `BSON`, `BJDATA` |
 | Other | `Json.version()` |
 
+In strict code the values that come back (`parse`, `read_file`, `patch`, `merge_patch`, `from_flat_dict`, `from_binary`, the
+pointer's `get`, `set` and `remove`) have the language's built-in type `json`: narrow it with `is dict as d`, `is list as l`,
+`is str as s`, `is int as n` (an int or a bigint), `is float as f`, `is bool as b`, `is None`. Version 0.1.2.
+
 The choices are enums: `Json.Utf8Handling` (`STRICT`, `REPLACE`, `IGNORE`: what stringify does with bytes that are not
 UTF-8), `Json.BinaryFormat`, `Json.CborTags` (`ERROR`, `IGNORE`, `STORE`), `Json.ParseEvent` (what a parse filter is told).
 
