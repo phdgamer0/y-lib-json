@@ -1,0 +1,9 @@
+{
+  "name": "Json",
+  "description": "JSON, CBOR, BSON and other binary formats.",
+  "version": "0.1.0",
+  "kind": "cpp",
+  "entry": "liby-json.so",
+  "abi": 1,
+  "dependencies": {}
+}
