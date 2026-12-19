@@ -36,7 +36,7 @@ static Value toValue(const json &j) {
 				out.push_back(toValue(e));
 		return Value::List(out);
 	}
-	std::unordered_map<Value, Value, ValueHash, ValueEqual> items;
+	ValueMap items;
 	for (const auto &[k, v] : j.items())
 		if (!v.is_discarded())
 			items[Value::String(k)] = toValue(v);
