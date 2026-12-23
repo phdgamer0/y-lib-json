@@ -1,11 +1,15 @@
 // Json: JSON text, JSON Pointer / Patch / Merge Patch, and the binary forms CBOR, MessagePack, BSON, UBJSON, BJData
-// (nlohmann/json). A JSON object is a y-- dict, an array a list.
+// (nlohmann/json). A JSON object is a y-- dict, an array a list. Text is read by yyjson and written directly from the y--
+// values; nlohmann/json does the rest (parse filters, pointers, patches, binary forms).
 #include "ymmlib.hpp"
+#include <algorithm>
 #include <cerrno>
 #include <climits>
 #include <cstdlib>
 #include <fstream>
+#include <memory>
 #include <nlohmann/json.hpp>
+#include <yyjson.h>
 using namespace ymmlib;
 using json = nlohmann::json;
 
@@ -43,6 +47,54 @@ static Value toValue(const json &j) {
 	return Value::Dict(items);
 }
 
+// a y-- value of parsed text; dict keys in alphabetical order, like every other result of this library
+static Value toValue(yyjson_val *j) {
+	switch (yyjson_get_type(j)) {
+	case YYJSON_TYPE_BOOL: return Value::Bool(yyjson_get_bool(j));
+	case YYJSON_TYPE_NUM:
+		if (yyjson_is_real(j)) return Value::Float(yyjson_get_real(j));
+		if (yyjson_is_uint(j) && yyjson_get_uint(j) > (uint64_t)LLONG_MAX) return Value::BigInt(std::to_string(yyjson_get_uint(j)));
+		return Value::Int(yyjson_get_sint(j));
+	case YYJSON_TYPE_STR: return Value::String(std::string(yyjson_get_str(j), yyjson_get_len(j)));
+	case YYJSON_TYPE_ARR: {
+		Value v = Value::List();
+		auto &out = static_cast<ListObject *>(v.ref.get())->elements;
+		out.reserve(yyjson_arr_size(j));
+		yyjson_arr_iter it = yyjson_arr_iter_with(j);
+		while (yyjson_val *e = yyjson_arr_iter_next(&it)) out.push_back(toValue(e));
+		return v;
+	}
+	case YYJSON_TYPE_OBJ: {
+		std::vector<std::pair<std::string_view, yyjson_val *>> keys;
+		keys.reserve(yyjson_obj_size(j));
+		yyjson_obj_iter it = yyjson_obj_iter_with(j);
+		while (yyjson_val *k = yyjson_obj_iter_next(&it)) keys.push_back({{yyjson_get_str(k), yyjson_get_len(k)}, yyjson_obj_iter_get_val(k)});
+		std::stable_sort(keys.begin(), keys.end(), [](const auto &x, const auto &y) { return x.first < y.first; });
+		Value v = Value::Dict({});
+		auto &items = static_cast<DictObject *>(v.ref.get())->items;
+		items.reserve(keys.size());
+		for (const auto &k : keys) items[Value::String(std::string(k.first))] = toValue(k.second); // a key given twice: the last value
+		return v;
+	}
+	default: return Value::None();
+	}
+}
+using Doc = std::unique_ptr<yyjson_doc, void (*)(yyjson_doc *)>;
+static Doc readText(const std::string &text, bool comments, yyjson_read_err *err) {
+	return Doc(yyjson_read_opts(const_cast<char *>(text.data()), text.size(), YYJSON_READ_ALLOW_BOM | (comments ? YYJSON_READ_ALLOW_COMMENTS : 0), nullptr, err), yyjson_doc_free);
+}
+static Value parseText(Args &a, const std::string &text, bool comments, const std::string &fn) {
+	yyjson_read_err err;
+	Doc doc = readText(text, comments, &err);
+	if (!doc) throw ParseError(fn + ": invalid input at byte " + std::to_string(err.pos + 1) + ": " + err.msg, a.line, a.col);
+	return toValue(yyjson_doc_get_root(doc.get()));
+}
+
+static std::string keyText(const Value &k, const char *fn, int l, int c) {
+	if (k.type != ValueType::STRING && k.type != ValueType::INT && k.type != ValueType::FLOAT && k.type != ValueType::BOOL)
+		throw TypeError(std::string(fn) + ": a dict key must be a str, number or bool to become a JSON key, got " + typeOf(k), l, c);
+	return k.type == ValueType::STRING ? k.asString() : valueToString(k);
+}
 static json toJson(const Value &v, const char *fn, int l, int c, std::vector<const void *> &open) {
 	auto seq = [&](const auto &elems) {
 		json j = json::array();
@@ -84,10 +136,7 @@ static json toJson(const Value &v, const char *fn, int l, int c, std::vector<con
 		enter(v.ref.get());
 		json j = json::object();
 		for (const auto &kv : static_cast<DictObject *>(v.ref.get())->items) {
-			const Value &k = kv.first;
-			if (k.type != ValueType::STRING && k.type != ValueType::INT && k.type != ValueType::FLOAT && k.type != ValueType::BOOL)
-				throw TypeError(std::string(fn) + ": a dict key must be a str, number or bool to become a JSON key, got " + typeOf(k), l, c);
-			j[k.type == ValueType::STRING ? k.asString() : valueToString(k)] = toJson(kv.second, fn, l, c, open);
+			j[keyText(kv.first, fn, l, c)] = toJson(kv.second, fn, l, c, open);
 		}
 		open.pop_back();
 		return j;
@@ -131,15 +180,119 @@ template <class F> static Value guard(Args &a, const std::string &fn, F f) {
 }
 
 static json::error_handler_t handlerOf(long long v) { return v == 2 ? json::error_handler_t::replace : v == 3 ? json::error_handler_t::ignore : json::error_handler_t::strict; }
+// JSON text straight from a y-- value: the same text as toJson(v).dump(...), without building the tree
+struct Writer {
+	const char *fn;
+	int l, c, indent; // indent -1: one line
+	char pad;
+	bool ascii;
+	json::error_handler_t bad;
+	std::string out;
+	std::vector<const void *> open; // the containers being written: one inside itself is an error
+
+	void nl(int depth) {
+		if (indent < 0) return;
+		out += '\n';
+		out.append((size_t)depth * (size_t)indent, pad);
+	}
+	void str(const std::string &t) {
+		const size_t start = out.size();
+		out += '"';
+		size_t from = 0;
+		for (size_t k = 0; k < t.size(); k++) {
+			unsigned char ch = (unsigned char)t[k];
+			if (ch >= 0x20 && ch != '"' && ch != '\\' && ch < 0x7F) continue;
+			if (ch >= 0x7F) { // UTF-8 checks, \uXXXX and the invalid_utf8 choice are nlohmann's
+				out.resize(start);
+				out += json(t).dump(-1, ' ', ascii, bad);
+				return;
+			}
+			out.append(t, from, k - from);
+			from = k + 1;
+			const char *two = ch == '"' ? "\\\"" : ch == '\\' ? "\\\\" : ch == '\n' ? "\\n" : ch == '\r' ? "\\r" : ch == '\t' ? "\\t" : ch == '\b' ? "\\b" : ch == '\f' ? "\\f" : nullptr;
+			if (two) out += two;
+			else {
+				char b[8];
+				snprintf(b, sizeof b, "\\u%04x", ch);
+				out += b;
+			}
+		}
+		out.append(t, from, std::string::npos);
+		out += '"';
+	}
+	void enter(const void *p) {
+		if (std::find(open.begin(), open.end(), p) != open.end()) throw ValueError(std::string(fn) + ": the value contains itself", l, c);
+		open.push_back(p);
+	}
+	template <class T> void seq(const T &elems, int depth) {
+		if (elems.empty()) { out += "[]"; return; }
+		char sep = '[';
+		for (const auto &e : elems) {
+			out += sep;
+			sep = ',';
+			nl(depth + 1);
+			value(e, depth + 1);
+		}
+		nl(depth);
+		out += ']';
+	}
+	void object(std::vector<std::pair<std::string, const Value *>> &items, int depth) { // alphabetical; of two equal keys the last one
+		std::stable_sort(items.begin(), items.end(), [](const auto &x, const auto &y) { return x.first < y.first; });
+		if (items.empty()) { out += "{}"; return; }
+		char sep = '{';
+		for (size_t k = 0; k < items.size(); k++) {
+			if (k + 1 < items.size() && items[k].first == items[k + 1].first) continue;
+			out += sep;
+			sep = ',';
+			nl(depth + 1);
+			str(items[k].first);
+			out += indent < 0 ? ":" : ": ";
+			value(*items[k].second, depth + 1);
+		}
+		nl(depth);
+		out += '}';
+	}
+	void value(const Value &v, int depth) {
+		std::vector<std::pair<std::string, const Value *>> items;
+		switch (v.type) {
+		case ValueType::INT: out += std::to_string(v.asInt()); return;
+		case ValueType::STRING: str(static_cast<StringObject *>(v.ref.get())->value); return;
+		case ValueType::LIST:
+			enter(v.ref.get());
+			seq(static_cast<ListObject *>(v.ref.get())->elements, depth);
+			open.pop_back();
+			return;
+		case ValueType::TUPLE: seq(static_cast<TupleObject *>(v.ref.get())->elements, depth); return;
+		case ValueType::VECTOR: seq(static_cast<VectorObject *>(v.ref.get())->elements, depth); return;
+		case ValueType::SET: seq(static_cast<SetObject *>(v.ref.get())->elements, depth); return;
+		case ValueType::DICT:
+			enter(v.ref.get());
+			for (const auto &kv : static_cast<DictObject *>(v.ref.get())->items) items.push_back({keyText(kv.first, fn, l, c), &kv.second});
+			object(items, depth);
+			open.pop_back();
+			return;
+		case ValueType::INSTANCE: // an object becomes a JSON object of its fields
+			enter(v.ref.get());
+			for (const auto &kv : static_cast<InstanceObject *>(v.ref.get())->fields)
+				if (kv.first.empty() || kv.first[0] != ' ') items.push_back({kv.first, &kv.second}); // a field starting with a space belongs to a library
+			object(items, depth);
+			open.pop_back();
+			return;
+		default: out += toJson(v, fn, l, c, open).dump(); // None, bool, float, bigint; the error for the rest
+		}
+	}
+};
 // the options of dump, from argument i on: indent, ensure_ascii, indent_char, invalid_utf8
-static std::string dumpOf(Args &a, size_t i, const json &j, const std::string &fn) {
+static std::string dumpOf(Args &a, size_t i, const Value &v, const char *fn) {
 	long long indent = a.has(i) ? a.i(i) : -1;
 	if (indent < -1 || indent > 1000)
-		throw ValueError(fn + ": indent must be from -1 (one line) to 1000, got " + std::to_string(indent), a.line, a.col);
+		throw ValueError(std::string(fn) + ": indent must be from -1 (one line) to 1000, got " + std::to_string(indent), a.line, a.col);
 	std::string ch = a.has(i + 2) ? a.s(i + 2) : " ";
 	if (ch.size() != 1)
-		throw ValueError(fn + ": indent_char must be one character", a.line, a.col);
-	return j.dump((int)indent, ch[0], a.has(i + 1) && a.b(i + 1), handlerOf(a.has(i + 3) ? a.i(i + 3) : 1));
+		throw ValueError(std::string(fn) + ": indent_char must be one character", a.line, a.col);
+	Writer w{fn, a.line, a.col, (int)indent, ch[0], a.has(i + 1) && a.b(i + 1), handlerOf(a.has(i + 3) ? a.i(i + 3) : 1), {}, {}};
+	w.value(v, 0);
+	return std::move(w.out);
 }
 static const std::vector<Param> DUMP_PARAMS = {{"indent?", "int"}, {"ensure_ascii?", "bool"}, {"indent_char?", "str"}, {"invalid_utf8?", "Utf8Handling"}};
 static std::vector<Param> withDump(std::vector<Param> head) {
@@ -152,7 +305,7 @@ enum Fmt { CBOR = 1, MSGPACK, UBJSON, BSON, BJDATA };
 
 extern "C" void YlangLoadModule(std::shared_ptr<Env> env, const std::vector<std::string> &symbols) {
 	Module m(env, symbols, "Json", "JSON text and its binary forms. A JSON object is a dict with str keys, an array is a list, null is None.");
-	m.version("0.1.2");
+	m.version("0.1.3");
 	Caller call = m.caller();
 	const std::string valueDoc = " Accepts None, bool, int, float, str, list, tuple, vector, set, dict (keys become text) and objects (their fields). Keys come out in alphabetical order.";
 	m.enumeration("Utf8Handling", "What stringify does with a str that holds bytes that are not UTF-8.", {{"STRICT", 1}, {"REPLACE", 2}, {"IGNORE", 3}});
@@ -165,7 +318,7 @@ extern "C" void YlangLoadModule(std::shared_ptr<Env> env, const std::vector<std:
 			return guard(a, "Json.parse", [&] {
 				bool comments = a.has(1) && a.b(1);
 				if (!a.has(2))
-					return toValue(json::parse(a.s(0), nullptr, true, comments));
+					return parseText(a, a.s(0), comments, "Json.parse");
 				Value fn = a.v(2);
 				int line = a.line, col = a.col;
 				json::parser_callback_t cb = [&](int depth, json::parse_event_t ev, json &parsed) {
@@ -177,20 +330,20 @@ extern "C" void YlangLoadModule(std::shared_ptr<Env> env, const std::vector<std:
 			});
 		});
 	m.fn("is_valid", {{"text", "str"}, {"comments?", "bool"}}, "bool", "True when the text is valid JSON (with comments true, // and /* */ comments are allowed).", [](Args &a) {
-		return Value::Bool(json::accept(a.s(0), a.has(1) && a.b(1)));
+		return Value::Bool(readText(a.s(0), a.has(1) && a.b(1), nullptr) != nullptr);
 	});
 	m.fn("stringify", withDump({{"value", "any"}}), "str", std::string("JSON text of a value.") + valueDoc + DUMP_DOC, [](Args &a) {
-		return guard(a, "Json.stringify", [&] { return Value::String(dumpOf(a, 1, toJson(a, 0, "Json.stringify"), "Json.stringify")); });
+		return guard(a, "Json.stringify", [&] { return Value::String(dumpOf(a, 1, a.v(0), "Json.stringify")); });
 	});
 	m.fn("read_file", {{"path", "str"}, {"comments?", "bool"}}, "json", "Parse a JSON file.", [](Args &a) {
 		std::ifstream in(a.s(0));
 		if (!in)
 			throw FileNotFoundError("Json.read_file: cannot open '" + a.s(0) + "'", a.line, a.col);
-		return guard(a, "Json.read_file", [&] { return toValue(json::parse(in, nullptr, true, a.has(1) && a.b(1))); });
+		return parseText(a, std::string(std::istreambuf_iterator<char>(in), {}), a.has(1) && a.b(1), "Json.read_file");
 	});
 	m.fn("write_file", withDump({{"path", "str"}, {"value", "any"}}), "None", std::string("Write a value to a file as JSON text, followed by a newline.") + valueDoc + DUMP_DOC, [](Args &a) {
 		return guard(a, "Json.write_file", [&] {
-			std::string text = dumpOf(a, 2, toJson(a, 1, "Json.write_file"), "Json.write_file");
+			std::string text = dumpOf(a, 2, a.v(1), "Json.write_file");
 			std::ofstream out(a.s(0));
 			if (!(out << text << "\n"))
 				throw IOError("Json.write_file: cannot write '" + a.s(0) + "'", a.line, a.col);

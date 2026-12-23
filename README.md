@@ -1,6 +1,6 @@
 # JSON for y-- (Ymm)
 
-JSON for y--, on nlohmann/json 3.11.3. A JSON object is a dict with str keys, an array is a list, null is None; an
+JSON for y--. Text is parsed by yyjson 0.13.0; filters, pointers, patches and binary forms use nlohmann/json 3.11.3. A JSON object is a dict with str keys, an array is a list, null is None; an
 integer too big for an int comes back as a bigint (up to 18446744073709551615).
 
 | Part | Names |
@@ -14,7 +14,7 @@ integer too big for an int comes back as a bigint (up to 18446744073709551615).
 
 In strict code the values that come back (`parse`, `read_file`, `patch`, `merge_patch`, `from_flat_dict`, `from_binary`, the
 pointer's `get`, `set` and `remove`) have the language's built-in type `json`: narrow it with `is dict as d`, `is list as l`,
-`is str as s`, `is int as n` (an int or a bigint), `is float as f`, `is bool as b`, `is None`. Version 0.1.2.
+`is str as s`, `is int as n` (an int or a bigint), `is float as f`, `is bool as b`, `is None`. Version 0.1.3.
 
 The choices are enums: `Json.Utf8Handling` (`STRICT`, `REPLACE`, `IGNORE`: what stringify does with bytes that are not
 UTF-8), `Json.BinaryFormat`, `Json.CborTags` (`ERROR`, `IGNORE`, `STORE`), `Json.ParseEvent` (what a parse filter is told).
