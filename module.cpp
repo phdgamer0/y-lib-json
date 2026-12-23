@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cerrno>
 #include <climits>
+#include <cmath>
 #include <cstdlib>
 #include <fstream>
 #include <memory>
@@ -256,6 +257,12 @@ struct Writer {
 		std::vector<std::pair<std::string, const Value *>> items;
 		switch (v.type) {
 		case ValueType::INT: out += std::to_string(v.asInt()); return;
+		case ValueType::FLOAT: {
+			char b[64];
+			if (std::isfinite(v.asFloat())) out.append(b, nlohmann::detail::to_chars(b, b + sizeof b, v.asFloat())); // what dump() uses
+			else out += "null";
+			return;
+		}
 		case ValueType::STRING: str(static_cast<StringObject *>(v.ref.get())->value); return;
 		case ValueType::LIST:
 			enter(v.ref.get());
@@ -278,7 +285,7 @@ struct Writer {
 			object(items, depth);
 			open.pop_back();
 			return;
-		default: out += toJson(v, fn, l, c, open).dump(); // None, bool, float, bigint; the error for the rest
+		default: out += toJson(v, fn, l, c, open).dump(); // None, bool, bigint; the error for the rest
 		}
 	}
 };
