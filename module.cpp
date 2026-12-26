@@ -87,7 +87,7 @@ static Doc readText(const std::string &text, bool comments, yyjson_read_err *err
 static Value parseText(Args &a, const std::string &text, bool comments, const std::string &fn) {
 	yyjson_read_err err;
 	Doc doc = readText(text, comments, &err);
-	if (!doc) throw ParseError(fn + ": invalid input at byte " + std::to_string(err.pos + 1) + ": " + err.msg, a.line, a.col);
+	if (!doc) throw ValueError(fn + ": invalid input at byte " + std::to_string(err.pos + 1) + ": " + err.msg, a.line, a.col);
 	return toValue(yyjson_doc_get_root(doc.get()));
 }
 
@@ -172,7 +172,7 @@ template <class F> static Value guard(Args &a, const std::string &fn, F f) {
 	} catch (const json::parse_error &e) {
 		if (e.id >= 106 && e.id <= 109) // a bad JSON Pointer, not bad text
 			throw ValueError(fn + ": " + e.what(), a.line, a.col);
-		throw ParseError(fn + ": invalid input at byte " + std::to_string(e.byte) + ": " + e.what(), a.line, a.col);
+		throw ValueError(fn + ": invalid input at byte " + std::to_string(e.byte) + ": " + e.what(), a.line, a.col);
 	} catch (const json::out_of_range &e) {
 		throw KeyError(fn + ": " + e.what(), a.line, a.col);
 	} catch (const json::exception &e) {
@@ -312,7 +312,7 @@ enum Fmt { CBOR = 1, MSGPACK, UBJSON, BSON, BJDATA };
 
 extern "C" void YlangLoadModule(std::shared_ptr<Env> env, const std::vector<std::string> &symbols) {
 	Module m(env, symbols, "Json", "JSON text and its binary forms. A JSON object is a dict with str keys, an array is a list, null is None.");
-	m.version("0.1.3");
+	m.version("0.2.0");
 	Caller call = m.caller();
 	const std::string valueDoc = " Accepts None, bool, int, float, str, list, tuple, vector, set, dict (keys become text) and objects (their fields). Keys come out in alphabetical order.";
 	m.enumeration("Utf8Handling", "What stringify does with a str that holds bytes that are not UTF-8.", {{"STRICT", 1}, {"REPLACE", 2}, {"IGNORE", 3}});
@@ -321,7 +321,7 @@ extern "C" void YlangLoadModule(std::shared_ptr<Env> env, const std::vector<std:
 	m.enumeration("ParseEvent", "What a parse filter is told: an OBJECT_START or ARRAY_START, the matching OBJECT_END or ARRAY_END (with the finished value), a KEY (with the key text) or a VALUE.", {{"OBJECT_START", 1}, {"OBJECT_END", 2}, {"ARRAY_START", 3}, {"ARRAY_END", 4}, {"KEY", 5}, {"VALUE", 6}});
 
 	m.fn("parse", {{"text", "str"}, {"comments?", "bool"}, {"filter?", "function"}}, "json",
-		"Parse JSON text. With comments true, // and /* */ comments are skipped. filter, a function (depth, event, value) that returns true to keep and false to drop, is called for every part while parsing (event is a ParseEvent); use it to skip keys or parts early. Raises ParseError with the byte position.", [call](Args &a) {
+		"Parse JSON text. With comments true, // and /* */ comments are skipped. filter, a function (depth, event, value) that returns true to keep and false to drop, is called for every part while parsing (event is a ParseEvent); use it to skip keys or parts early. Raises ValueError with the byte position.", [call](Args &a) {
 			return guard(a, "Json.parse", [&] {
 				bool comments = a.has(1) && a.b(1);
 				if (!a.has(2))

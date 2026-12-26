@@ -1,7 +1,7 @@
 {
  "name": "Json",
  "description": "JSON, CBOR, BSON and other binary formats.",
- "version": "0.1.3",
+ "version": "0.2.0",
  "kind": "cpp",
  "entry": "liby-json.so",
  "abi": 3,
@@ -9,7 +9,7 @@
  "module": "Json",
  "doc": "JSON text and its binary forms. A JSON object is a dict with str keys, an array is a list, null is None.",
  "functions": [
-   {"name": "parse", "params": [{"name": "text", "type": "str", "optional": false}, {"name": "comments", "type": "bool", "optional": true}, {"name": "filter", "type": "function", "optional": true}], "returns": "json", "doc": "Parse JSON text. With comments true, // and /* */ comments are skipped. filter, a function (depth, event, value) that returns true to keep and false to drop, is called for every part while parsing (event is a ParseEvent); use it to skip keys or parts early. Raises ParseError with the byte position.", "static": false, "sig": "@Json.parse(str, bool?, function?) -> json"},
+   {"name": "parse", "params": [{"name": "text", "type": "str", "optional": false}, {"name": "comments", "type": "bool", "optional": true}, {"name": "filter", "type": "function", "optional": true}], "returns": "json", "doc": "Parse JSON text. With comments true, // and /* */ comments are skipped. filter, a function (depth, event, value) that returns true to keep and false to drop, is called for every part while parsing (event is a ParseEvent); use it to skip keys or parts early. Raises ValueError with the byte position.", "static": false, "sig": "@Json.parse(str, bool?, function?) -> json"},
    {"name": "is_valid", "params": [{"name": "text", "type": "str", "optional": false}, {"name": "comments", "type": "bool", "optional": true}], "returns": "bool", "doc": "True when the text is valid JSON (with comments true, // and /* */ comments are allowed).", "static": false, "sig": "@Json.is_valid(str, bool?) -> bool"},
    {"name": "stringify", "params": [{"name": "value", "type": "any", "optional": false}, {"name": "indent", "type": "int", "optional": true}, {"name": "ensure_ascii", "type": "bool", "optional": true}, {"name": "indent_char", "type": "str", "optional": true}, {"name": "invalid_utf8", "type": "Utf8Handling", "optional": true}], "returns": "str", "doc": "JSON text of a value. Accepts None, bool, int, float, str, list, tuple, vector, set, dict (keys become text) and objects (their fields). Keys come out in alphabetical order. indent is the number of spaces per level (default -1: one line); ensure_ascii true writes every non-ASCII character as \\uXXXX; indent_char replaces the space; invalid_utf8 says what to do with bytes that are not UTF-8: STRICT (default) raises, REPLACE writes U+FFFD, IGNORE drops them.", "static": false, "sig": "@Json.stringify(any, int?, bool?, str?, Utf8Handling?) -> str"},
    {"name": "read_file", "params": [{"name": "path", "type": "str", "optional": false}, {"name": "comments", "type": "bool", "optional": true}], "returns": "json", "doc": "Parse a JSON file.", "static": false, "sig": "@Json.read_file(str, bool?) -> json"},

@@ -59,7 +59,7 @@ define function main(): {
 ```
 
 Every function checks its arguments: `Json.parse(5)` raises
-`TypeError: Json.parse: argument 1 'text' must be str, got int`. Bad text raises `ParseError` with the byte position; a
+`TypeError: Json.parse: argument 1 'text' must be str, got int`. Bad text raises `ValueError` with the byte position; a
 missing path raises `KeyError`.
 
 Changed from the earlier versions: the PascalCase names are gone (`ParseJson` is `parse`, `StringifyJson` is

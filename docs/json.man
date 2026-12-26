@@ -6,7 +6,7 @@ import Json
 .SH FUNCTION
 .B Json.parse(text: str, comments?: bool, filter?: function) \-> json
 .PP
-Parse JSON text. With comments true, // and /* */ comments are skipped. filter, a function (depth, event, value) that returns true to keep and false to drop, is called for every part while parsing (event is a ParseEvent); use it to skip keys or parts early. Raises ParseError with the byte position.
+Parse JSON text. With comments true, // and /* */ comments are skipped. filter, a function (depth, event, value) that returns true to keep and false to drop, is called for every part while parsing (event is a ParseEvent); use it to skip keys or parts early. Raises ValueError with the byte position.
 .SH FUNCTION
 .B Json.is_valid(text: str, comments?: bool) \-> bool
 .PP
