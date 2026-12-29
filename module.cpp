@@ -415,7 +415,7 @@ extern "C" void YlangLoadModule(std::shared_ptr<Env> env, const std::vector<std:
 			return toValue(j);
 		});
 	});
-	P.method("remove", {{"value", "any"}}, "json", "A copy of the value without the named part. Raises KeyError when the path does not exist.", [ptrOf](Args &a) {
+	P.method("remove", {{"value", "any"}}, "json", "A copy of the value without the named part. Raises KeyError when the path does not exist.", [](Args &a) {
 		return guard(a, "Json.Pointer.remove", [&] {
 			json j = toJson(a, 0, "Json.Pointer.remove");
 			json op = {{"op", "remove"}, {"path", a.self()->fields[" path"].asString()}};
