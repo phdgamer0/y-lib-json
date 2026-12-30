@@ -85,6 +85,13 @@ You can view the documentation using:
 man -l docs/json.man
 ```
 
+## Code of other projects
+
+The library file contains these projects on every system. CMake downloads them.
+
+- nlohmann/json 3.11.3 (header-only). MIT licence: [LICENSE.MIT](https://github.com/nlohmann/json/blob/v3.11.3/LICENSE.MIT).
+- yyjson 0.13.0, linked statically. MIT licence: [LICENSE](https://github.com/ibireme/yyjson/blob/0.13.0/LICENSE).
+
 ## License
 
 This project is licensed under the same license as the **y--** programming language. See the [LICENSE](LICENSE) file for details.
